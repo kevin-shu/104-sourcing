@@ -1,0 +1,19 @@
+import { chromium } from 'playwright';
+const browser = await chromium.connectOverCDP('http://localhost:9222');
+const context = browser.contexts()[0];
+const pages = context.pages();
+const page = pages[pages.length - 1];
+
+// 找到總年資欄位 HTML
+const html = await page.evaluate(() => {
+  const labels = Array.from(document.querySelectorAll('label'));
+  const target = labels.find(l => l.textContent.trim() === '總年資');
+  if (!target) return 'not found';
+  let el = target;
+  while (el && !el.className?.includes('form-group')) {
+    el = el.parentElement;
+  }
+  return el ? el.outerHTML.substring(0, 2000) : 'no parent';
+});
+console.log(html);
+await browser.close();

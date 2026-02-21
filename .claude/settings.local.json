@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(echo playwright not found:*)",
+      "Bash(npm init:*)",
+      "Bash(tail:*)",
+      "Bash(node:*)",
+      "Bash(agent-browser:*)",
+      "Bash(npx skills:*)",
+      "Bash(tr |||:*)"
+    ]
+  }
+}
