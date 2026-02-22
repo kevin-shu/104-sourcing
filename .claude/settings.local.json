@@ -9,7 +9,8 @@
       "Bash(npx skills:*)",
       "Bash(tr |||:*)",
       "Skill(agent-browser)",
-      "Bash(grep:*)"
+      "Bash(grep:*)",
+      "Bash(git add:*)"
     ]
   }
 }
