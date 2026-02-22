@@ -33,6 +33,10 @@ metadata:
 1. **職位名稱**：要搜尋什麼職務？（例：電銷、業務、工程師）
 2. **工作地點**：候選人可接受的工作地點？（例：台北市、新北市板橋區）
 3. **硬性要求**：有哪些必要條件？（例：工作年資、學歷、特定技能或證照）
+4. **待業狀況**：是否只看特定就業狀態的求職者？（預設不限）
+   - 不限：`empStatus=0`
+   - 在職中（想跳槽）：`empStatus=1`
+   - 待業中（即可上班）：`empStatus=2`
 
 ### 質性條件（篩選後評估用）
 
@@ -102,6 +106,14 @@ metadata:
 | 取得儲存資料夾列表（含 folderNo） | `GET https://auth.vip.104.com.tw/api/resumeTools/getFolderList?source=search&ec=105` |
 | 儲存候選人到資料夾（支援批次） | `POST https://auth.vip.104.com.tw/api/resumeTools/saveResume` |
 
+### 就業狀態代碼（empStatus 參數）
+
+| 值 | 說明 |
+|----|------|
+| `0` | 不限 |
+| `1` | 在職中（想跳槽；`expJobArr[0].expEndDesc` 通常為「仍在職」） |
+| `2` | 待業中（已離職，即可上班；`expEndDesc` 顯示離職時長） |
+
 ### 城市代碼
 
 完整代碼清單見 [references/area.json](references/area.json)，支援台灣、大陸、海外地區。縣市層代碼末三位為 `000`，行政區層末三位為流水號。
@@ -123,7 +135,7 @@ metadata:
 
 ```bash
 agent-browser --session-name 104-sourcing eval "
-fetch('https://auth.vip.104.com.tw/api/search/searchResult?contactPrivacy=0&kws=%E9%9B%BB%E9%8A%B7%E4%BA%BA%E6%89%8D&city=6001001000&workExpTimeType=all&sex=2&empStatus=0&updateDateType=1&sortType=RANK&readStatus=all&plastActionDateType=1&page=1&ec=105', {credentials:'include'})
+fetch('https://auth.vip.104.com.tw/api/search/searchResult?contactPrivacy=0&kws=%E9%9B%BB%E9%8A%B7%E4%BA%BA%E6%89%8D&city=6001001000&workExpTimeType=all&sex=2&empStatus={0|1|2}&updateDateType=1&sortType=RANK&readStatus=all&plastActionDateType=1&page=1&ec=105', {credentials:'include'})
   .then(function(r){return r.json()})
   .then(function(d){
     window._fixedDate = d.result.fixedUpdateDate;
@@ -146,7 +158,7 @@ sleep 3 && agent-browser --session-name 104-sourcing eval "JSON.stringify({done:
 
 ```bash
 agent-browser --session-name 104-sourcing eval "
-var baseUrl = 'https://auth.vip.104.com.tw/api/search/searchResult?contactPrivacy=0&kws=%E9%9B%BB%E9%8A%B7%E4%BA%BA%E6%89%8D&city=6001001000&workExpTimeType=all&sex=2&empStatus=0&updateDateType=1&sortType=RANK&readStatus=all&plastActionDateType=1&ec=105&fixed_update_date=';
+var baseUrl = 'https://auth.vip.104.com.tw/api/search/searchResult?contactPrivacy=0&kws=%E9%9B%BB%E9%8A%B7%E4%BA%BA%E6%89%8D&city=6001001000&workExpTimeType=all&sex=2&empStatus={0|1|2}&updateDateType=1&sortType=RANK&readStatus=all&plastActionDateType=1&ec=105&fixed_update_date=';
 var pages = [];
 for(var i=2; i<=window._totalPages; i++) pages.push(i);
 Promise.all(pages.map(function(p){
