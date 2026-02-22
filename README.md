@@ -53,14 +53,12 @@ agent-browser install
 
 ## 安裝 Skill
 
-將skills/104-sourcing 目錄複製到你的 Claude Code skills 目錄：
-
 ```bash
-# 複製到專案的 skills 目錄
-cp -r skills/104-sourcing /your-project/.claude/skills/
+# 安裝到目前專案
+npx skills add kevin-shu/104-sourcing
 
-# 或複製到全域 skills 目錄（所有專案皆可使用）
-cp -r skills/104-sourcing ~/.claude/skills/
+# 或全域安裝（所有專案皆可使用）
+npx skills add kevin-shu/104-sourcing -g
 ```
 
 ---
