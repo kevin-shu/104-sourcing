@@ -263,12 +263,12 @@ xhr.responseText;
 | `contentInfo[searchEngine]` | `{idNo1},{idNo2},...` | 候選人 idNo，逗號分隔，**每批最多 50 筆** |
 | `contentInfo[snapshot]` | 空 | 快照 ID（搜尋頁固定留空） |
 
-### 候選人評估報告格式
+### 候選人評估報告格式（基本版）
 
 ```
 ## 篩選結果（共 N 位符合條件）
 
-| # | 姓名 | 年齡 | 學歷 | 希望地點 | 工作年資 | 電銷經歷 |
+| # | 姓名 | 年齡 | 學歷 | 希望地點 | 工作年資 | 相關經歷 |
 |---|------|------|------|----------|----------|----------|
 | 1 | 王小明 | 35 | 大學 | 台北市 | 8~9年 | 電銷主管@XX公司(3年) |
 ...
@@ -277,31 +277,107 @@ xhr.responseText;
 **建議略過**：#2 ...（原因：地點不符）
 ```
 
-已儲存 N 位候選人至「{用戶選擇的資料夾名稱}」，請人資專員登入 104 招募管理平台審核後進行批次邀約。
+### 步驟 3.5（選用）：深度履歷分析
 
-### 步驟 5（選用）：呼叫個別履歷 API 取得更完整資料
+顯示基本篩選結果後，**詢問用戶是否進行深度分析**：
 
-若需要希望薪資、自我介紹、技能標籤等搜尋列表沒有的欄位，再呼叫個別履歷 API：
+> 「目前根據搜尋列表資料篩出 N 位候選人。是否進行**深度履歷分析**？（額外讀取自我介紹、希望薪資、產業年資，耗時較長但評估更精準）」
+
+用戶選擇「是」後，依序執行：
+
+#### 分批 fetch 個別履歷（每批 50 筆）
+
+以 50 筆為一批，批次間 sleep 5 秒，避免 rate limit。主 session 收集每批 JSON：
 
 ```bash
+# 第 1 批（idNo 0~49）
 agent-browser --session-name 104-sourcing eval "
-var ids = window._qualified.map(function(c){return c.idNo});
+var ids = window._qualified.slice(0, 50).map(function(c){return c.idNo});
 var results = {};
 Promise.all(ids.map(function(id){
-  return fetch('https://auth.vip.104.com.tw/vipapi/resume/search/'+id+'?path_for_log=list_search', {credentials:'include'})
+  return fetch('https://auth.vip.104.com.tw/vipapi/resume/search/'+id+'?path_for_log=list_search',{credentials:'include'})
     .then(function(r){return r.json()})
     .then(function(d){
-      var r = d.data.resume;
+      var res = d.data ? d.data.resume : null;
+      if(!res) return;
       results[id] = {
-        hopeSalary: r.hopeSalaryDesc,
-        recentJob: r.recentJobDesc,
-        expCats: r.expCatTimeDesc.map(function(e){return e.expCatDesc+':'+e.expTimeDesc}).join(', ')
+        intro: res.intro ? res.intro.replace(/<[^>]+>/g,'') : '',
+        hopeSalary: res.hopeSalaryDesc || '',
+        expCats: res.expCatTimeDesc ? res.expCatTimeDesc.map(function(e){return e.expCatDesc+':'+e.expTimeDesc}).join(', ') : ''
       };
     });
-})).then(function(){ window._resumeDetails = JSON.stringify(results); });
-'fetching resumes...'
+})).then(function(){ window._resumeBatch = JSON.stringify(results); });
+'fetching batch 1...'
 "
-sleep 5 && agent-browser --session-name 104-sourcing eval "window._resumeDetails"
+sleep 10 && agent-browser --session-name 104-sourcing eval "window._resumeBatch"
+```
+
+每批取回 JSON 後，累積到主 session 的物件中（`let allDetails = {...allDetails, ...JSON.parse(batchJson)}`）。
+將 `slice(0,50)` 改為 `slice(50,100)`, `slice(100,150)` ... 完成所有批次。
+
+> 批次數量 = `Math.ceil(qualified.length / 50)`，每批 sleep 10 秒。
+
+#### 合併資料並寫入暫存檔
+
+所有批次完成後，將 `window._qualified`（基本資料）與累積的個別履歷合併，寫入暫存檔：
+
+```bash
+# 主 session 中取出 _qualified 基本資料
+agent-browser --session-name 104-sourcing eval "JSON.stringify(window._qualified)"
+```
+
+將兩份資料合併為：
+```json
+[
+  {
+    "idNo": "...",
+    "name": "...",
+    "age": 28,
+    "expJobArr": [...],
+    "intro": "...",
+    "hopeSalary": "35,000~45,000",
+    "expCats": "教育業:2年, 金融業:1年"
+  },
+  ...
+]
+```
+
+寫入 `/tmp/104_resumes.json`。
+
+#### 並發啟動 Sub-agents 分析
+
+將候選人分組，每組 50 筆，用 Task tool **同時**啟動多個 sub-agents（subagent_type: `general-purpose`）：
+
+```
+Task prompt 範例（每個 sub-agent）：
+
+請讀取 /tmp/104_resumes.json，分析第 {start} 到第 {end} 筆候選人（0-indexed）。
+
+招募條件：
+- 職位：{職位}
+- 硬性要求：{條件}
+- 理想候選人：{描述}
+- 地雷：{排除條件}
+- 加分：{nice-to-have}
+
+請針對每位候選人：
+1. 評分（1-5）
+2. 推薦原因（一句話）
+3. 疑慮（若有）
+
+回傳格式（JSON array）：
+[{"idNo":"...","score":4,"reason":"...","concern":"..."}]
+```
+
+主 session 等所有 sub-agents 回傳後，彙整所有評分結果，以分數排序後呈現深度版評估報告：
+
+```
+## 深度篩選結果（共 N 位，按推薦分數排序）
+
+| # | 姓名 | 評分 | 年齡 | 希望薪資 | 產業背景 | 推薦原因 | 疑慮 |
+|---|------|------|------|----------|----------|----------|------|
+| 1 | 王小明 | ★★★★★ | 28 | 4~5萬 | 教育業2年 | 符合理想背景 | 無 |
+...
 ```
 
 ---
