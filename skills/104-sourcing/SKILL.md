@@ -57,7 +57,7 @@ metadata:
 
 1. **直接開啟招募管理平台**（帶現有 session，看是否已登入）
    ```bash
-   agent-browser --headed --session-name 104-sourcing open https://vip.104.com.tw/rms/index
+   agent-browser --session-name 104-sourcing open https://vip.104.com.tw/rms/index
    ```
 
 2. **取得目前狀態**
@@ -68,11 +68,13 @@ metadata:
 
 3. **若已在 vip.104.com.tw**（招募管理平台）→ 直接進入第三階段，不需要登入
 
-4. **若被導向登入頁**（snapshot 中有 email/password 輸入欄）→ 向用戶索取帳號密碼
+4. **若被導向登入頁** → 向用戶索取帳號密碼，注意兩種情況：
+   - **完整登入**（snapshot 有 email + password 兩個輸入欄）：輸入帳號與密碼
+   - **密碼重新驗證**（snapshot 只有 password 輸入欄，無 email 欄）：104 在 session 過期時有時只要求再輸入密碼，不需重新輸入 email
    ```bash
-   agent-browser --session-name 104-sourcing fill @e1 "{用戶提供的 email}"
-   agent-browser --session-name 104-sourcing fill @e2 "{用戶提供的密碼}"
-   agent-browser --session-name 104-sourcing click @e3   # 登入按鈕
+   agent-browser --session-name 104-sourcing fill @eX "{用戶提供的 email}"  # 僅完整登入時
+   agent-browser --session-name 104-sourcing fill @eX "{用戶提供的密碼}"
+   agent-browser --session-name 104-sourcing click @eX   # 登入按鈕
    agent-browser --session-name 104-sourcing snapshot -i
    ```
 
@@ -223,26 +225,32 @@ sleep 2 && agent-browser --session-name 104-sourcing eval "window._folders"
 
 #### 批次儲存所有合格候選人
 
+> **重要**：每次 API 呼叫最多成功儲存 **50 筆**，超過的會靜默失敗（在 `params.fail` 中）。
+> 必須以 50 筆為單位分批送出，並使用**同步 XHR** 取得即時結果（async fetch + window 變數在頁面導航後會消失）。
+
 ```bash
+# 以每批 50 筆為單位，用同步 XHR 儲存，直接取得結果
 agent-browser --session-name 104-sourcing eval "
-var idNos = window._qualified.map(function(c){return c.idNo});
 var folderNo = '{用戶選擇的 folderNo}';
-var body = 'rc=11012313&docNo='+folderNo+'&pageSource=search&isDuplicate=-1&contentInfo%5Bsnapshot%5D=&contentInfo%5BsearchEngine%5D='+idNos.join('%2C');
-fetch('https://auth.vip.104.com.tw/api/resumeTools/saveResume',{
-  method:'POST',
-  credentials:'include',
-  headers:{'Content-Type':'application/x-www-form-urlencoded'},
-  body:body
-}).then(function(r){return r.json()}).then(function(d){window._saveResult=JSON.stringify(d)});
-'saving...'
+var batch = window._qualified.slice(0, 50).map(function(c){return c.idNo});
+var body = 'rc=11012313&docNo='+folderNo+'&pageSource=search&isDuplicate=0&contentInfo%5Bsnapshot%5D=&contentInfo%5BsearchEngine%5D='+batch.join('%2C');
+var xhr = new XMLHttpRequest();
+xhr.open('POST','https://auth.vip.104.com.tw/api/resumeTools/saveResume',false);
+xhr.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
+xhr.withCredentials = true;
+xhr.send(body);
+xhr.responseText;
 "
-sleep 3 && agent-browser --session-name 104-sourcing eval "window._saveResult"
 ```
 
+將 `slice(0, 50)` 改為 `slice(50, 100)`、`slice(100, 150)`... 依此類推完成所有批次。
+
 **回應格式說明：**
-- `status: SUCCESS, code: 0` → 全部儲存成功
-- `status: SUCCESS, code: 6, type: dataDuplicated` → 部分已存在（重複），其餘已儲存
-- `result.params.searchSavedId` → 成功儲存的記錄，含 `{idNo, savedId}`
+- `code: 0` → 全部儲存成功
+- `code: 6, type: dataDuplicated` → **使用 isDuplicate=-1 時才會出現**；`params.id` 是成功儲存的 ID（非重複），其餘全被帳號層級的重複檢查跳過
+- `code: 7, type: partialFail` → 部分失敗；`params.success.searchEngine[]` 是成功的，`params.fail.searchEngine[]` 是失敗的
+- `code: 4, type: overStorage` → 資料夾已滿（上限 300 筆）
+- `code: 5, type: overView` → 單次請求候選人數量超過平台上限
 
 **saveResume POST 參數說明：**
 
@@ -251,8 +259,8 @@ sleep 3 && agent-browser --session-name 104-sourcing eval "window._saveResult"
 | `rc` | `11012313` | 操作類型碼（搜尋頁儲存，固定值） |
 | `docNo` | `{folderNo}` | 目標資料夾 ID |
 | `pageSource` | `search` | 來源頁面（固定值） |
-| `isDuplicate` | `-1` | 重複處理（-1 = 跳過重複） |
-| `contentInfo[searchEngine]` | `{idNo1},{idNo2},...` | 候選人 idNo，逗號分隔，支援批次 |
+| `isDuplicate` | `0` | **務必用 0**；`-1` 會跳過帳號內任何資料夾已存過的候選人，導致大量漏存 |
+| `contentInfo[searchEngine]` | `{idNo1},{idNo2},...` | 候選人 idNo，逗號分隔，**每批最多 50 筆** |
 | `contentInfo[snapshot]` | 空 | 快照 ID（搜尋頁固定留空） |
 
 ### 候選人評估報告格式
@@ -306,3 +314,7 @@ sleep 5 && agent-browser --session-name 104-sourcing eval "window._resumeDetails
 - `fixedUpdateDate` 必須從第 1 頁回應取得後，用於所有後續分頁請求
 - 若 session 失效（fetch 回傳「尚未登入」），重新執行第二階段登入流程
 - **搜尋關鍵字不要加「人才」兩字**：104 搜尋機制不夠精準，加了「人才」後容易搜到「人才專員」「人才顧問」等人資職缺，反而干擾結果。直接用職位名稱即可（例如：電銷、業務、工程師）
+- **saveResume 必須用 isDuplicate=0**：`-1` 是帳號層級的重複檢查（只要曾存過任何資料夾就算重複），會導致大量候選人被靜默跳過；`0` 才會強制儲存到目標資料夾
+- **每批最多 50 筆**：saveResume 每次請求實際成功儲存上限為 50 筆，超過的會列在 `params.fail` 但不報錯，務必以 50 為單位分批
+- **saveResume 用同步 XHR，不用 async fetch**：async fetch 需要額外的 sleep + 讀取 window 變數，一旦中間導航頁面就會遺失；同步 XHR 直接回傳結果，更可靠
+- **頁面導航會清空所有 window 變數**：只要執行 `open` 切換頁面，`window._qualified`、`window._allCandidates` 等全部消失，需重新抓取篩選

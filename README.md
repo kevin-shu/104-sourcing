@@ -19,12 +19,11 @@
 | 平台 | 支援狀況 |
 |------|---------|
 | macOS | ✅ 完全支援 |
-| Linux（有圖形介面） | ✅ 支援 |
+| Linux（含無 GUI 伺服器） | ✅ 支援 |
 | Windows（Git Bash 或 WSL） | ✅ 支援 |
 | Windows 原生 CMD / PowerShell | ❌ 不支援 |
 
 > Skill 使用 `sleep` 等 Bash 指令，需要 Bash 環境。Claude Code 在 Windows 本就需要 Git Bash 或 WSL，符合條件的環境皆可使用。
-> `--headed` 模式需要圖形介面，不適用於無 GUI 的 Linux 伺服器。
 
 ---
 
