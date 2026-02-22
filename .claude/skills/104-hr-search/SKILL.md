@@ -13,7 +13,7 @@ metadata:
 
 本 Skill 使用 **agent-browser** CLI 控制瀏覽器，自動登入 104 招募管理平台並搜尋合適人選。執行流程分三個階段：**需求訪談 → 登入 → 純 API 搜尋篩選**。
 
-> **依賴 Skill**：本 Skill 依賴 [agent-browser skill](.agents/skills/agent-browser/SKILL.md) 的完整指令參考與工作流程，執行前請先閱讀。
+> **依賴工具**：本 Skill 需要 `agent-browser` CLI，安裝方式見 frontmatter 的 `compatibility` 欄位。
 
 ### 架構原則（重要）
 
@@ -205,27 +205,27 @@ JSON.stringify({
 
 篩選完成後，**一次 API 呼叫**即可批次儲存所有合格候選人，不需要 UI 操作。
 
-#### 先取得資料夾列表（確認 folderNo）
+#### 先取得資料夾列表，讓用戶選擇
 
 ```bash
 agent-browser --session-name 104-hr eval "fetch('https://auth.vip.104.com.tw/api/resumeTools/getFolderList?source=search&ec=105',{credentials:'include'}).then(function(r){return r.json()}).then(function(d){window._folders=JSON.stringify(d.result.folderList.map(function(f){return {name:f.name,folderNo:f.folderNo}}))});'fetching'"
 sleep 2 && agent-browser --session-name 104-hr eval "window._folders"
 ```
 
-已知資料夾 folderNo：
+取得結果後，以表格呈現給用戶：
 
-| 資料夾名稱 | folderNo |
-|------------|----------|
-| (暫存) | `455699521052296827` |
+| # | 資料夾名稱 | folderNo |
+|---|------------|----------|
+| 1 | （依 API 回應填入） | ... |
 
-> 其他資料夾的 folderNo 請從 `getFolderList` 回應中取得。
+**詢問用戶**：「請問要將 N 位候選人存入哪個資料夾？」，等用戶選擇後，以選定的 `folderNo` 執行下一步。
 
 #### 批次儲存所有合格候選人
 
 ```bash
 agent-browser --session-name 104-hr eval "
 var idNos = window._qualified.map(function(c){return c.idNo});
-var folderNo = '455699521052296827';  // 暫存資料夾，可依需求換成其他
+var folderNo = '{用戶選擇的 folderNo}';
 var body = 'rc=11012313&docNo='+folderNo+'&pageSource=search&isDuplicate=-1&contentInfo%5Bsnapshot%5D=&contentInfo%5BsearchEngine%5D='+idNos.join('%2C');
 fetch('https://auth.vip.104.com.tw/api/resumeTools/saveResume',{
   method:'POST',
@@ -268,7 +268,7 @@ sleep 3 && agent-browser --session-name 104-hr eval "window._saveResult"
 **建議略過**：#2 ...（原因：地點不符）
 ```
 
-已儲存 N 位候選人至「(暫存)」資料夾，請人資專員登入 104 招募管理平台審核後進行批次邀約。
+已儲存 N 位候選人至「{用戶選擇的資料夾名稱}」，請人資專員登入 104 招募管理平台審核後進行批次邀約。
 
 ### 步驟 5（選用）：呼叫個別履歷 API 取得更完整資料
 
