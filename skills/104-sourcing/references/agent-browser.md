@@ -1,6 +1,6 @@
 # agent-browser 指令參考
 
-本文件摘錄 104-hr-search 用到或未來可能用到的 agent-browser 指令。
+本文件摘錄 104-sourcing 用到或未來可能用到的 agent-browser 指令。
 完整文件見 [agent-browser 官方文件](https://github.com/steel-dev/agent-browser)。
 
 ---
@@ -36,8 +36,8 @@ agent-browser snapshot -i  # 頁面跳轉後重新取得 ref
 
 ```bash
 # 每次指令都帶相同 session，確保 cookie 共用
-agent-browser --headed --session-name 104-hr open https://example.com
-agent-browser --session-name 104-hr snapshot -i
+agent-browser --headed --session-name 104-sourcing open https://example.com
+agent-browser --session-name 104-sourcing snapshot -i
 ```
 
 ---
@@ -117,7 +117,7 @@ agent-browser eval 'document.title'
 agent-browser eval 'window._result'
 
 # 複雜 JS：用 --stdin + heredoc（推薦，避免 shell 引號衝突）
-agent-browser --session-name 104-hr eval --stdin <<'EVALEOF'
+agent-browser --session-name 104-sourcing eval --stdin <<'EVALEOF'
 var data = window._candidates.map(function(c) {
   return { name: c.userName, age: c.age };
 });
@@ -152,7 +152,7 @@ agent-browser find placeholder "請輸入密碼" fill "password"
 
 ```bash
 agent-browser session list                  # 列出所有 active session
-agent-browser --session-name 104-hr close  # 關閉特定 session，自動儲存狀態
+agent-browser --session-name 104-sourcing close  # 關閉特定 session，自動儲存狀態
 agent-browser close                         # 關閉預設 session
 ```
 

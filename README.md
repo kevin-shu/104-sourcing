@@ -53,14 +53,14 @@ agent-browser install
 
 ## 安裝 Skill
 
-將本目錄（`104-hr-search`）複製到你的 Claude Code skills 目錄：
+將skills/104-sourcing 目錄複製到你的 Claude Code skills 目錄：
 
 ```bash
 # 複製到專案的 skills 目錄
-cp -r 104-hr-search /your-project/.claude/skills/
+cp -r skills/104-sourcing /your-project/.claude/skills/
 
 # 或複製到全域 skills 目錄（所有專案皆可使用）
-cp -r 104-hr-search ~/.claude/skills/
+cp -r skills/104-sourcing ~/.claude/skills/
 ```
 
 ---
@@ -70,7 +70,7 @@ cp -r 104-hr-search ~/.claude/skills/
 在 Claude Code 中輸入：
 
 ```
-/104-hr-search
+/104-sourcing
 ```
 
 ---
@@ -121,7 +121,7 @@ AI 自動開啟 104 招募管理平台，偵測登入狀態：
 ## 範例對話
 
 ```
-你：/104-hr-search
+你：/104-sourcing
 
 AI：好的，我需要先了解這次的招募需求。
 
@@ -171,4 +171,4 @@ AI：已儲存 23 位候選人至「電銷人才庫」，請登入 104 招募管
 
 - 搜尋關鍵字**不要加「人才」二字**，否則會搜到人資職缺而非目標職位
 - 所有 API 操作在登入的瀏覽器 session 內執行，關閉 session 後需重新登入
-- 若 session 過期，重新執行 `/104-hr-search` 即會重新登入
+- 若 session 過期，重新執行 `/104-sourcing` 即會重新登入

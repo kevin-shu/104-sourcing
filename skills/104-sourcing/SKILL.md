@@ -1,5 +1,5 @@
 ---
-name: 104-hr-search
+name: 104-sourcing
 description: 自動登入 104 招募管理平台，依據人資需求搜尋並篩選合適候選人。使用時機：當人資需要在 104 平台搜尋求職者、篩選條件、查看 Candidate 資料時。
 compatibility: 需要 agent-browser 已全域安裝（npm install -g agent-browser && agent-browser install）
 metadata:
@@ -19,7 +19,7 @@ metadata:
 ### 架構原則（重要）
 
 - **登入用 browser，其餘全用 API**：瀏覽器只用來建立 session cookie，搜尋/篩選/評估全部走 API，速度快 100 倍以上
-- **所有 fetch 必須在主 session（104-hr）內呼叫**：Subagent 的獨立 session 無法共用登入 cookie
+- **所有 fetch 必須在主 session（104-sourcing）內呼叫**：Subagent 的獨立 session 無法共用登入 cookie
 - **eval 只能用 ES5 語法**：`var` 不能用 `const/let`，不能用 arrow function，否則 eval 會報錯
 
 ---
@@ -57,12 +57,12 @@ metadata:
 
 1. **直接開啟招募管理平台**（帶現有 session，看是否已登入）
    ```bash
-   agent-browser --headed --session-name 104-hr open https://vip.104.com.tw/rms/index
+   agent-browser --headed --session-name 104-sourcing open https://vip.104.com.tw/rms/index
    ```
 
 2. **取得目前狀態**
    ```bash
-   agent-browser --session-name 104-hr snapshot -i
+   agent-browser --session-name 104-sourcing snapshot -i
    ```
    解讀 snapshot 輸出，判斷目前頁面狀態：
 
@@ -70,16 +70,16 @@ metadata:
 
 4. **若被導向登入頁**（snapshot 中有 email/password 輸入欄）→ 向用戶索取帳號密碼
    ```bash
-   agent-browser --session-name 104-hr fill @e1 "{用戶提供的 email}"
-   agent-browser --session-name 104-hr fill @e2 "{用戶提供的密碼}"
-   agent-browser --session-name 104-hr click @e3   # 登入按鈕
-   agent-browser --session-name 104-hr snapshot -i
+   agent-browser --session-name 104-sourcing fill @e1 "{用戶提供的 email}"
+   agent-browser --session-name 104-sourcing fill @e2 "{用戶提供的密碼}"
+   agent-browser --session-name 104-sourcing click @e3   # 登入按鈕
+   agent-browser --session-name 104-sourcing snapshot -i
    ```
 
 5. **若出現 MFA**（snapshot 中有 OTP 輸入）
    - 向用戶索取 6 位數 Email 驗證碼
-   - `agent-browser --session-name 104-hr fill @eX "驗證碼"`
-   - `agent-browser --session-name 104-hr press Enter`
+   - `agent-browser --session-name 104-sourcing fill @eX "驗證碼"`
+   - `agent-browser --session-name 104-sourcing press Enter`
 
 6. **確認已進入 vip.104.com.tw**
    - 若出現重複登入對話框：snapshot 找「將目前帳號登出」→ click
@@ -111,7 +111,7 @@ metadata:
 ### 步驟 1：呼叫搜尋 API 第 1 頁，取得總頁數與 fixedUpdateDate
 
 ```bash
-agent-browser --session-name 104-hr eval "
+agent-browser --session-name 104-sourcing eval "
 fetch('https://auth.vip.104.com.tw/api/search/searchResult?contactPrivacy=0&kws=%E9%9B%BB%E9%8A%B7%E4%BA%BA%E6%89%8D&city=6001001000&workExpTimeType=all&sex=2&empStatus=0&updateDateType=1&sortType=RANK&readStatus=all&plastActionDateType=1&page=1&ec=105', {credentials:'include'})
   .then(function(r){return r.json()})
   .then(function(d){
@@ -126,7 +126,7 @@ fetch('https://auth.vip.104.com.tw/api/search/searchResult?contactPrivacy=0&kws=
 
 等待後確認：
 ```bash
-sleep 3 && agent-browser --session-name 104-hr eval "JSON.stringify({done:window._p1done, fixedDate:window._fixedDate, totalPages:window._totalPages, count:window._allCandidates&&window._allCandidates.length})"
+sleep 3 && agent-browser --session-name 104-sourcing eval "JSON.stringify({done:window._p1done, fixedDate:window._fixedDate, totalPages:window._totalPages, count:window._allCandidates&&window._allCandidates.length})"
 ```
 
 > **重要**：`fixedUpdateDate` 必須從第 1 頁回應取得，後續所有分頁都要帶這個值，確保結果一致性。
@@ -134,7 +134,7 @@ sleep 3 && agent-browser --session-name 104-hr eval "JSON.stringify({done:window
 ### 步驟 2：並發抓取所有剩餘頁
 
 ```bash
-agent-browser --session-name 104-hr eval "
+agent-browser --session-name 104-sourcing eval "
 var baseUrl = 'https://auth.vip.104.com.tw/api/search/searchResult?contactPrivacy=0&kws=%E9%9B%BB%E9%8A%B7%E4%BA%BA%E6%89%8D&city=6001001000&workExpTimeType=all&sex=2&empStatus=0&updateDateType=1&sortType=RANK&readStatus=all&plastActionDateType=1&ec=105&fixed_update_date=';
 var pages = [];
 for(var i=2; i<=window._totalPages; i++) pages.push(i);
@@ -149,7 +149,7 @@ Promise.all(pages.map(function(p){
 
 等待後確認：
 ```bash
-sleep 8 && agent-browser --session-name 104-hr eval "JSON.stringify({done:window._allDone, total:window._allCandidates.length})"
+sleep 8 && agent-browser --session-name 104-sourcing eval "JSON.stringify({done:window._allDone, total:window._allCandidates.length})"
 ```
 
 ### 步驟 3：在 JS 中直接篩選，不需要呼叫個別履歷 API
@@ -157,7 +157,7 @@ sleep 8 && agent-browser --session-name 104-hr eval "JSON.stringify({done:window
 搜尋結果的每筆資料已包含完整 `expJobArr`，可直接在記憶體中篩選：
 
 ```bash
-agent-browser --session-name 104-hr eval "
+agent-browser --session-name 104-sourcing eval "
 # 範例：篩選職稱含「電銷」且年資 >= 1 年的候選人
 var qualified = window._allCandidates.filter(function(c){
   return c.expJobArr && c.expJobArr.some(function(e){
@@ -209,8 +209,8 @@ JSON.stringify({
 #### 先取得資料夾列表，讓用戶選擇
 
 ```bash
-agent-browser --session-name 104-hr eval "fetch('https://auth.vip.104.com.tw/api/resumeTools/getFolderList?source=search&ec=105',{credentials:'include'}).then(function(r){return r.json()}).then(function(d){window._folders=JSON.stringify(d.result.folderList.map(function(f){return {name:f.name,folderNo:f.folderNo}}))});'fetching'"
-sleep 2 && agent-browser --session-name 104-hr eval "window._folders"
+agent-browser --session-name 104-sourcing eval "fetch('https://auth.vip.104.com.tw/api/resumeTools/getFolderList?source=search&ec=105',{credentials:'include'}).then(function(r){return r.json()}).then(function(d){window._folders=JSON.stringify(d.result.folderList.map(function(f){return {name:f.name,folderNo:f.folderNo}}))});'fetching'"
+sleep 2 && agent-browser --session-name 104-sourcing eval "window._folders"
 ```
 
 取得結果後，以表格呈現給用戶：
@@ -224,7 +224,7 @@ sleep 2 && agent-browser --session-name 104-hr eval "window._folders"
 #### 批次儲存所有合格候選人
 
 ```bash
-agent-browser --session-name 104-hr eval "
+agent-browser --session-name 104-sourcing eval "
 var idNos = window._qualified.map(function(c){return c.idNo});
 var folderNo = '{用戶選擇的 folderNo}';
 var body = 'rc=11012313&docNo='+folderNo+'&pageSource=search&isDuplicate=-1&contentInfo%5Bsnapshot%5D=&contentInfo%5BsearchEngine%5D='+idNos.join('%2C');
@@ -236,7 +236,7 @@ fetch('https://auth.vip.104.com.tw/api/resumeTools/saveResume',{
 }).then(function(r){return r.json()}).then(function(d){window._saveResult=JSON.stringify(d)});
 'saving...'
 "
-sleep 3 && agent-browser --session-name 104-hr eval "window._saveResult"
+sleep 3 && agent-browser --session-name 104-sourcing eval "window._saveResult"
 ```
 
 **回應格式說明：**
@@ -276,7 +276,7 @@ sleep 3 && agent-browser --session-name 104-hr eval "window._saveResult"
 若需要希望薪資、自我介紹、技能標籤等搜尋列表沒有的欄位，再呼叫個別履歷 API：
 
 ```bash
-agent-browser --session-name 104-hr eval "
+agent-browser --session-name 104-sourcing eval "
 var ids = window._qualified.map(function(c){return c.idNo});
 var results = {};
 Promise.all(ids.map(function(id){
@@ -293,7 +293,7 @@ Promise.all(ids.map(function(id){
 })).then(function(){ window._resumeDetails = JSON.stringify(results); });
 'fetching resumes...'
 "
-sleep 5 && agent-browser --session-name 104-hr eval "window._resumeDetails"
+sleep 5 && agent-browser --session-name 104-sourcing eval "window._resumeDetails"
 ```
 
 ---
@@ -301,7 +301,7 @@ sleep 5 && agent-browser --session-name 104-hr eval "window._resumeDetails"
 ## 注意事項
 
 - **eval 只能用 ES5**：不可用 `const/let`、arrow function、template literal，否則報 SyntaxError
-- **API fetch 必須在主 session（104-hr）內呼叫**：Subagent 的獨立 session 沒有登入 cookie
+- **API fetch 必須在主 session（104-sourcing）內呼叫**：Subagent 的獨立 session 沒有登入 cookie
 - `expJobNote` 含 HTML 標籤，分析前用 `.replace(/<[^>]+>/g, '')` 清除
 - `fixedUpdateDate` 必須從第 1 頁回應取得後，用於所有後續分頁請求
 - 若 session 失效（fetch 回傳「尚未登入」），重新執行第二階段登入流程
