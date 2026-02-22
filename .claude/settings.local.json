@@ -7,7 +7,9 @@
       "Bash(node:*)",
       "Bash(agent-browser:*)",
       "Bash(npx skills:*)",
-      "Bash(tr |||:*)"
+      "Bash(tr |||:*)",
+      "Skill(agent-browser)",
+      "Bash(grep:*)"
     ]
   }
 }

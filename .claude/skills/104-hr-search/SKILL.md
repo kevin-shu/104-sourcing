@@ -82,6 +82,7 @@ metadata:
 
 6. **確認已進入 vip.104.com.tw**
    - 若出現重複登入對話框：snapshot 找「將目前帳號登出」→ click
+   - 若出現廣告彈窗（screenshot 中看到「加強曝光」等促銷文字）：snapshot 找關閉按鈕 → click
 
 ---
 
