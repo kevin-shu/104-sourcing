@@ -102,13 +102,22 @@ metadata:
 | 取得儲存資料夾列表（含 folderNo） | `GET https://auth.vip.104.com.tw/api/resumeTools/getFolderList?source=search&ec=105` |
 | 儲存候選人到資料夾（支援批次） | `POST https://auth.vip.104.com.tw/api/resumeTools/saveResume` |
 
-### 已知城市代碼
+### 城市代碼
+
+完整代碼清單見 [references/area.json](references/area.json)，支援台灣、大陸、海外地區。縣市層代碼末三位為 `000`，行政區層末三位為流水號。
+
+常用縣市快查：
 
 | 地點 | city 參數值 |
 |------|------------|
 | 台北市 | `6001001000` |
-
-> 其他城市可在瀏覽器登入後開啟搜尋頁，從 URL 的 `city=` 參數讀取。
+| 新北市 | `6001002000` |
+| 基隆市 | `6001004000` |
+| 桃園市 | `6001005000` |
+| 新竹縣市 | `6001006000` |
+| 台中市 | `6001008000` |
+| 台南市 | `6001014000` |
+| 高雄市 | `6001016000` |
 
 ### 步驟 1：呼叫搜尋 API 第 1 頁，取得總頁數與 fixedUpdateDate
 
