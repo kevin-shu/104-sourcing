@@ -14,6 +14,7 @@ metadata:
 本 Skill 使用 **agent-browser** CLI 控制瀏覽器，自動登入 104 招募管理平台並搜尋合適人選。執行流程分三個階段：**需求訪談 → 登入 → 純 API 搜尋篩選**。
 
 > **依賴工具**：本 Skill 需要 `agent-browser` CLI，安裝方式見 frontmatter 的 `compatibility` 欄位。
+> **指令參考**：[references/agent-browser.md](references/agent-browser.md)
 
 ### 架構原則（重要）
 
